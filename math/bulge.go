@@ -56,7 +56,7 @@ func (b Bulge) IsClockwise() bool {
 	return float64(b) < 0
 }
 
-// Radius returns the radius of the arc defined by bulge and chord
+// Radius returns the unsigned radius of the arc defined by bulge and chord.
 func (b Bulge) Radius(chord float64) float64 {
 	if !b.IsArc() || chord == 0 {
 		return math.Inf(1)
@@ -68,50 +68,29 @@ func (b Bulge) Radius(chord float64) float64 {
 		return math.Inf(1)
 	}
 
-	return math.Abs(chord) / (2.0 * sinHalfAngle)
+	return math.Abs(chord) / (2.0 * math.Abs(sinHalfAngle))
 }
 
-// Sagitta returns the sagitta (height) of the arc
+// Sagitta returns the signed height of the arc, negative for clockwise arcs.
 func (b Bulge) Sagitta(chord float64) float64 {
 	if !b.IsArc() {
 		return 0
 	}
 
-	radius := b.Radius(chord)
-	if math.IsInf(radius, 0) {
-		return 0
-	}
-
-	angle := b.Angle()
-	return radius * (1.0 - math.Cos(angle/2.0))
+	return SagittaFromBulge(b, math.Abs(chord))
 }
 
 // Center returns the center point of the arc defined by start, end, and bulge
 func (b Bulge) Center(start, end Vec2) Vec2 {
-	if !b.IsArc() {
-		return start.Add(end).Mul(0.5) // Return midpoint for straight line
-	}
-
 	midpoint := start.Add(end).Mul(0.5)
-	radius := b.Radius(start.Distance(end))
-
-	if math.IsInf(radius, 0) {
+	if !b.IsArc() {
 		return midpoint
 	}
 
-	// Direction from midpoint to center. A positive (counter-clockwise) bulge
-	// puts the arc to the right of the chord's travel direction, so the centre
-	// lies on the left perpendicular; clockwise mirrors that.
-	dir := end.Sub(start).Perpendicular().Normalized()
-	if b.IsClockwise() {
-		dir = dir.Mul(-1)
-	}
-
-	// Distance from midpoint to center
-	chordSq := start.Distance(end) * start.Distance(end)
-	dist := math.Sqrt(radius*radius - chordSq/4.0)
-
-	return midpoint.Add(dir.Mul(dist))
+	// The signed offset along the left normal is chord * (1/b - b) / 4.
+	// It changes sides for major arcs (|b| > 1) and vanishes for semicircles.
+	offset := (1/float64(b) - float64(b)) / 4
+	return midpoint.Add(end.Sub(start).Perpendicular().Mul(offset))
 }
 
 // ApproximateArc approximates the arc with line segments
