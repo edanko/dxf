@@ -62,6 +62,38 @@ func TestBulgeCenter(t *testing.T) {
 	}
 }
 
+func TestBulgeArcGeometry(t *testing.T) {
+	start, end := Vec2{0, 0}, Vec2{4, 0}
+	// These arcs share a chord and radius, but have different signed sweeps.
+	for _, tc := range []struct {
+		b       Bulge
+		centerY float64
+		apexY   float64
+	}{
+		{0.5, 1.5, -1},
+		{-0.5, -1.5, 1},
+		{2, -1.5, -4},
+		{-2, 1.5, 4},
+	} {
+		arc, err := tc.b.ArcParameters(start, end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !arc.Center.IsEqual(Vec2{2, tc.centerY}, 1e-10) || math.Abs(arc.Radius-2.5) > 1e-10 {
+			t.Errorf("bulge %v: center %v, radius %v; want (2, %v), 2.5", tc.b, arc.Center, arc.Radius, tc.centerY)
+		}
+		if got := tc.b.Sagitta(4); math.Abs(got+tc.apexY) > 1e-10 {
+			t.Errorf("bulge %v: signed sagitta %v, want %v", tc.b, got, -tc.apexY)
+		}
+		pts := tc.b.ApproximateArc(start, end, 2)
+		for i, want := range []Vec2{start, {2, tc.apexY}, end} {
+			if !pts[i].IsEqual(want, 1e-10) {
+				t.Errorf("bulge %v: point %d = %v, want %v", tc.b, i, pts[i], want)
+			}
+		}
+	}
+}
+
 func TestBoundingBox(t *testing.T) {
 	// Test empty bounding box
 	bb := BoundingBox{}
